@@ -24,7 +24,7 @@ int main(int argc, char **argv)
     }
     std::cout << "SPI communication successfully setup.\n";
    
-    unsigned char buf[2] = { 23, 0 };
+    unsigned char buf[2] = { 33, 0 };
     wiringPiSPIDataRW(SPI_CHANNEL, buf, 2);
     std::cout << "Data returned: " << +buf[1] << "\n"; 
     return 0;

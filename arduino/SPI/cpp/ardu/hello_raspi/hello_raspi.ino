@@ -47,11 +47,11 @@ void loop (void)
 
   if((SPSR & (1 << SPIF)) != 0)
   {
-    Serial.println(SPDR);
+    Serial.write(SPDR);
     SPDR = hello[marker];
     marker++;
    
-    if(marker > sizeof(hello))
+    if(marker >= sizeof(hello))
     {
       marker = 0;
     }  

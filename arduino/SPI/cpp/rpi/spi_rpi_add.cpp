@@ -58,19 +58,24 @@ An endless loop that repeatedly sends the demonstration
 commands to the Arduino and displays the results
 ***********************************************************/
 
+int num1 = 100;
+int num2 = 300;
+int num3 = 800;
+int num4 = 250;
+
    while (1)
    {
 
-      results = sendCommand('a', 510, 655);
+      results = sendCommand('a', num1, num2);
 
       cout << "Addition results:" << endl;
-      cout << "510 + 655 = " <<  (int)(results) << endl;
+      cout << num1 << " + " << num2 << " = " <<  (int)(results) << endl;
 
 
-      results = sendCommand('s', 1000, 250);
+      results = sendCommand('s', num3, num4);
 
       cout << "Subtraction results:" << endl;
-      cout << "1000 - 250 = " <<  (int)(results) << endl <<endl; 
+      cout << num3 << " - " << num4 << " = " <<  (int)(results) << endl <<endl; 
 
       sleep(1);
 
