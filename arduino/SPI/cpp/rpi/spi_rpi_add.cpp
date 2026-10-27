@@ -58,9 +58,9 @@ An endless loop that repeatedly sends the demonstration
 commands to the Arduino and displays the results
 ***********************************************************/
 
-int num1 = 100;
+int num1 = 250;
 int num2 = 300;
-int num3 = 800;
+int num3 = 700;
 int num4 = 250;
 
    while (1)
