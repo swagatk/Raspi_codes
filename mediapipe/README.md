@@ -1,4 +1,6 @@
-# mediapipe examples with Picamera2
+# Mediapipe examples with Picamera2
+
+Last Updated: October 27, 2026
 
 ## Credits
 Credit:[Google]( https://developers.googleblog.com/en/mediapipe-for-raspberry-pi-and-ios/)
@@ -6,10 +8,11 @@ Credit:[Google]( https://developers.googleblog.com/en/mediapipe-for-raspberry-pi
 ## Examples
 - Object Detection
 - Gesture Recognition
+- Face Detection
 
 ## Dependencies
 - Raspberry pi OS (bookworm)
-- Mediapipe
+- Mediapipe 0.10.x
 - Opencv 4.x
 - Pythoh 3.x
 
@@ -61,8 +64,16 @@ import mediapipe as mp
 print('NumPy:    ', np.__version__)
 print('OpenCV:   ', cv2.__version__)
 print('MediaPipe:', mp.__version__)
-print('All libraries loaded and compatible!')
+print('All libraries loaded and compatible.')
 "
+```
+You should get output as shown below:
+```
+"
+NumPy:     1.26.4
+OpenCV:    4.11.0
+MediaPipe: 0.10.18
+All libraries loaded and compatible.
 ```
 ## Step 6: 
 - Download the repository in your home directory
