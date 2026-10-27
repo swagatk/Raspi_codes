@@ -69,7 +69,6 @@ print('All libraries loaded and compatible.')
 ```
 You should get output as shown below:
 ```
-"
 NumPy:     1.26.4
 OpenCV:    4.11.0
 MediaPipe: 0.10.18
