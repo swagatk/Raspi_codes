@@ -82,7 +82,7 @@ cd ~/
 git clone https://github.com/swagatk/Raspi_codes.git
 ```
 
-- Navigate the folder `~/virtualenv/Raspi_codes/mediapipe/examples` and execute the following commands:
+- Navigate the folder `~/Raspi_codes/mediapipe/examples` and execute the following commands:
 ```
 cd ~/Raspi_codes/mediapipe/examples
 ```
