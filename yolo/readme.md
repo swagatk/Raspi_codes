@@ -4,30 +4,39 @@ The code provided here supports both picamera and usb webcams.
 
 ## Installation
 
-Create a folder to download yolo models and create new files
+Make sure `opencv` and `picamera2` are installed on the main system:
+```bash
+sudo apt update
+sudo apt install -y python3-opencv python3-picamera2
 ```
-mkdir ~/yolo_project
+
+Create a folder to download YOLO models and store project files:
+```bash
+mkdir -p ~/yolo_project
 cd ~/yolo_project
 ```
-Now create a virtual environment inside the above folder
-```
+
+Create and activate a virtual environment (with access to system packages like `picamera2`):
+```bash
 python3 -m venv yolov8env --system-site-packages
-```
-Activate new environment
-```
 source yolov8env/bin/activate
 ```
-install ultralytics within this virtual environment:
+
+Lock `numpy<2.0` in a constraints file so `pip` does not install `numpy 2.x` or `opencv-python 5.x` (which are incompatible with the Raspberry Pi system `picamera2` / `simplejpeg` libraries):
+```bash
+echo "numpy<2.0" > yolov8env/constraints.txt
 ```
-pip install ultralytics
+
+Install **CPU-only** `torch` and `torchvision` first.
+> **Note:** Running `pip install ultralytics` directly on 64-bit ARM (`aarch64`) pulls multi-gigabyte NVIDIA CUDA and Triton packages from PyPI that a Raspberry Pi cannot use and can easily fill up the SD card. Using the PyTorch CPU wheel index with `--no-cache-dir` avoids downloading GPU libraries and keeps disk usage low.
+
+```bash
+pip install --no-cache-dir -c yolov8env/constraints.txt torch torchvision --index-url https://download.pytorch.org/whl/cpu
 ```
-Make sure that the opencv is installed on the main system
-```
-sudo apt install opencv-python
-```
-`picamera2` library should be installed by default. If not, you can install using the following command:
-```
-sudo apt install python3-picamera2
+
+Now install `ultralytics` within this virtual environment:
+```bash
+pip install --no-cache-dir -c yolov8env/constraints.txt ultralytics
 ```
 If everything goes fine, you should be able to run the following command without any error:
 ```
@@ -103,17 +112,12 @@ we can increase the speed by skipping frames between detection. This is controll
 * `picam_yolo_fs.py`
 
 ## Numpy related errors
-You may get numpy related errors as Ultralytics installed NumPy version 2.0+, but the Raspberry Pi system library (simplejpeg, used by picamera2) was built for NumPy 1.x. They are not compatible.
+Following the `constraints.txt` step during installation prevents NumPy 2.x conflicts automatically. However, if `numpy>=2.0` was installed accidentally (since Raspberry Pi's system `simplejpeg` / `picamera2` is built against NumPy 1.x), downgrade both `numpy` and `opencv-python` inside your virtual environment:
 
-Uninstall numpy in your virtualenv:
-```
-pip uninstall numpy -y
-```
-Install compatible version
-```
-pip install "numpy<2.0"
+```bash
+pip install --no-cache-dir "numpy<2.0" "opencv-python<4.12"
 ```
 Now you can execute the code as follows: 
-```
+```bash
 python3 ./picam_yolo_fs.py
 ```
