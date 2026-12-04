@@ -8,17 +8,17 @@ import time
 IMAGE_WIDTH = 320
 IMAGE_HEIGHT = 240
 INFERENCE_SIZE = 320
-NCNN = True
+NCNN = False
 # --- Model and Camera Setup ---
 
 # Load the YOLO "nano" model
 if not NCNN:
     print("Using PyTorch Model")
-    model = YOLO("/home/pi/yolo_models/yolov8n.pt")
+    model = YOLO("/home/pi/yolo_project/yolov8n.pt")
     #model = YOLO("yolo11n.pt")
 else:
     print("Using NCNN model ...")
-    model = YOLO("/home/pi/yolo_models/yolov8n_ncnn_model")
+    model = YOLO("/home/pi/yolo_project/yolov8n_ncnn_model")
     #model = YOLO("/home/pi/yolo_project/yolov8n_ncnn_model")
 
 
