@@ -30,12 +30,13 @@ pip install --upgrade pip
 
 ```
 
-## Step 3: Lock Numpy and Matplotlib to prevent conflict later on
+## Step 3: Lock Numpy, Matplotlib, and Protobuf to prevent conflicts later on
 
 ```
 cat << 'EOF' > ~/mp_env/constraints.txt
 numpy>=1.24.2,<1.25.0
 matplotlib<3.10.0
+protobuf>=4.25.3,<5.0.0
 EOF
 ```
 Install constrained core dependencies:
@@ -50,7 +51,7 @@ pip install -c ~/mp_env/constraints.txt "numpy==1.24.4" "matplotlib==3.8.4"
 pip install mediapipe==0.10.18 --no-deps
 
 # 2. Install MediaPipe's runtime dependencies under strict version constraints
-pip install -c ~/mp_env/constraints.txt protobuf absl-py flatbuffers sounddevice attrs
+pip install -c ~/mp_env/constraints.txt "protobuf>=4.25.3,<5.0.0" absl-py flatbuffers sounddevice attrs
 ```
 ## Step 5: Verification
 ```
