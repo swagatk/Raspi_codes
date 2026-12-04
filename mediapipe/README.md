@@ -47,7 +47,7 @@ pip install -c ~/mp_env/constraints.txt "numpy==1.24.4" "matplotlib==3.8.4"
 ## Step 4: Install Mediapipe without Overwriting OpenCV
 ```
 # 1. Install MediaPipe without pulling its pinned/conflicting dependencies
-pip install mediapipe=0.10.18 --no-deps
+pip install mediapipe==0.10.18 --no-deps
 
 # 2. Install MediaPipe's runtime dependencies under strict version constraints
 pip install -c ~/mp_env/constraints.txt protobuf absl-py flatbuffers sounddevice attrs
