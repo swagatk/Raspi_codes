@@ -191,3 +191,10 @@ python3 -m pirobot.hand_recogn_publisher --ros-args \
   -p model_path:=$HOME/GIT/Raspi_codes/mediapipe/examples/gesture_recognizer.task
 ```
 Run it with `python3 -m`, not ``ros2 run pirobot handpub``. The ros2 run launcher uses the system Python and won't find MediaPipe in the venv.
+
+### Gesture recognition images
+
+| UP | DOWN | LEFT | RIGHT |
+|:--:|:----:|:----:|:-----:|
+| <img src="./images/up_direction.png" width="150"> | <img src="./images/down_direction.png" width="150"> | <img src="./images/left_direction.png" width="150"> | <img src="./images/right_direction.png" width="150"> |
+| |
