@@ -74,7 +74,7 @@ ros2 run pirobot imagesub
 ```
 The nodes `keypub` and `imagesub` can run on a remote computer and `motionsub` and `imagepub` should run on the pirobot. 
 
-* To run the avoid obstacle service
+* To run the **__avoid obstacle__** service
 
 run the folllowing command on the pirobot:
 ```
@@ -90,7 +90,7 @@ ros2 run pirobot aoclient stop
 ```
 I use this code to control Pirobot created using [CamJamEdukit3](https://camjam.me/?page_id=1035). 
 
-* To run nodes for teleoperation using hand gestures
+* To run nodes for **__teleoperation using hand gestures__**
 
 Run the following command on the remote machine (Raspberry Pi) having a camera (USB or PiCamer) on a remote machine. 
 (Note that I am using a USB-Camera on a remote Pi400 machine. If you want to use 'Picamera' instead, you may need to modify the corresponding gesture recognition code file.)
@@ -103,9 +103,9 @@ Run the following code on the pirobot
 ```
 ros2 run pirobot motionsub
 ```
-Now you can use your open palm to generate "UP", "DOWN", "LEFT", "RIGHT" motion and a closed fist to generate "EXIT" command. 
+Now point your index finger to up/down/left/right direction to generate "UP", "DOWN", "LEFT", "RIGHT" motion. Press `q` to exit the camera window. 
 
-
+---
 ## Using WSL Ubuntu as your remote machine
 
 First, make sure that your WSL ubuntu uses the same IP address as the host windows machine so that it can talk to your pirobot on the same network. Also, make sure that the pirobot and the remote machine use the same `ROS_DOMAIN_ID`.
@@ -137,19 +137,18 @@ Restart WSL windows and check the ip address  on both.
 
 WSL2 can't see the laptop webcam by default, so you need to pass it in from Windows.
 
-On Windows, in PowerShell as Administrator:
+On Windows, in PowerShell as **Administrator**:
 ```
-powershell
 winget install usbipd
 usbipd list                          # find the webcam's BUSID, e.g. 2-4
 usbipd bind --busid 2-4
 usbipd attach --wsl --busid 2-4      # repeat this after every reboot or WSL restart
 ```
+Close and open the powershell for changes to take effect after installing `usbipd`. 
 
-In WSL:
+In WSL, open a terminal and run the following command:
 
 ```
-bash
 sudo apt install -y v4l-utils usbutils
 lsusb                  # the camera should be listed
 ls /dev/video*         # you need /dev/video0 to appear
@@ -157,7 +156,6 @@ ls /dev/video*         # you need /dev/video0 to appear
 
 ### Create the virtual environment and install MediaPipe
 ```
-bash
 sudo apt install -y python3-venv python3-pip
 source /opt/ros/jazzy/setup.bash
 # --system-site-packages lets the venv see ROS's Python packages (rclpy, std_msgs)
@@ -169,13 +167,11 @@ pip install mediapipe "numpy<2"      # numpy<2 keeps ROS Python packages working
 
 Check that everything imports:
 ```
-bash
 python -c "import mediapipe, cv2, rclpy; print(mediapipe.__version__, cv2.__version__)"
 ```
 
 Download the gesture model:
 ```
-bash
 cd ~/Raspi_codes/mediapipe/examples
 wget -O gesture_recognizer.task https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task
 
