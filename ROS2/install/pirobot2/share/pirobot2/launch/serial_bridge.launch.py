@@ -1,1 +1,0 @@
-/home/pi/Raspi_codes/ROS2/build/pirobot2/launch/serial_bridge.launch.py

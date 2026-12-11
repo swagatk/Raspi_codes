@@ -1,1 +1,0 @@
-/home/pi/Raspi_codes/ROS2/build/rplidar_scan/launch/rviz_only.launch.py

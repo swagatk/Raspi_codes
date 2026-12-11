@@ -5,3 +5,4 @@ Summary: ROS2 Control Interface for PiRobot
 Maintainer: Swagat Kumar
 Maintainer-email: swagat.kumar@gmail.com
 License: Apache-2.0
+License-File: LICENSE
