@@ -190,4 +190,4 @@ python3 -m pirobot.hand_recogn_publisher --ros-args \
   -p use_usbcam:=true -p camera_index:=0 \
   -p model_path:=$HOME/GIT/Raspi_codes/mediapipe/examples/gesture_recognizer.task
 ```
-Run it with python3 -m, not ros2 run pirobot handpub. The ros2 run launcher uses the system Python and won't find MediaPipe in the venv.
+Run it with `python3 -m`, not ``ros2 run pirobot handpub``. The ros2 run launcher uses the system Python and won't find MediaPipe in the venv.
