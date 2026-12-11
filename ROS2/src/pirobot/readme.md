@@ -4,6 +4,7 @@
 ## Dependencies
 * Raspberry Pi OS Bookworm
 * Mediapipe, OpenCV, Python
+* ROS2 Jazzy
 
 
 ## Capabilities
@@ -31,7 +32,7 @@ Type "help", "copyright", "credits" or "license" for more information.
 
 ## Installing media pipe 
 
-You need to create a python virtual environment to install `mediapipe` packages.  Please follow the instructions provided [here](../../mediapipe/README.md) to create this environment on Raspberry pi. 
+You need to create a python virtual environment to install `mediapipe` packages.  Please follow the instructions provided [here](../../../mediapipe/README.md) to create this environment on Raspberry pi. 
 
 
 
