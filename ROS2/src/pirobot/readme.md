@@ -31,18 +31,9 @@ Type "help", "copyright", "credits" or "license" for more information.
 
 ## Installing media pipe 
 
-You need to create a python virtual environment to install `mediapipe` packages.  Please follow the instructions provided [here](../mediapipe/README.md) to create this environment on Raspberry pi. 
+You need to create a python virtual environment to install `mediapipe` packages.  Please follow the instructions provided [here](../../mediapipe/README.md) to create this environment on Raspberry pi. 
 
 
-```
-Run the node that imports mediapipe module:
-```
-(mediapipevenv) $ ros2 run pirobot handpub
-```
-It should run without errors. To exit the virtual environment using the following command:
-```
-deactivate
-```
 
 ## Steps to build your package
 Note that you will have to download and build the ROS2 packages both on the remote machine and on the Pirobot.

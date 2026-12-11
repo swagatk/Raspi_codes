@@ -23,7 +23,9 @@ It should show you ROS2 Jazzy environment variables.
 
 
 ## ROS2 Packages
-* pirobot
-* pirobot2  provides SLAM using LIDAR and Gyro sensor
+* `src/pirobot`: keyboard teleop, image publisher/subscriber, obstacle avoidance & gesture-based control
+* `src/pirobot2`:  provides SLAM using LIDAR and Gyro sensor
+
+Refer to the `README.md` files within these folders for more details.
 
 
