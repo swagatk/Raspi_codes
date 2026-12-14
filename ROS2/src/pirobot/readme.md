@@ -154,6 +154,11 @@ lsusb                  # the camera should be listed
 ls /dev/video*         # you need /dev/video0 to appear
 ```
 
+You should run the following command to return the control of the cameras back to the windows:
+```
+usbipd detach --busid 2-4
+```
+
 ### Create the virtual environment and install MediaPipe
 ```
 sudo apt install -y python3-venv python3-pip
