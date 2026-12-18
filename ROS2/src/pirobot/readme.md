@@ -108,6 +108,8 @@ Now point your index finger to up/down/left/right direction to generate "UP", "D
 ---
 ## Using WSL Ubuntu as your remote machine
 
+![System architecture](./images/architecture.png)
+
 First, make sure that your WSL ubuntu uses the same IP address as the host windows machine so that it can talk to your pirobot on the same network. Also, make sure that the pirobot and the remote machine use the same `ROS_DOMAIN_ID`.
 
 ### Turn on mirrored networking on WSL
