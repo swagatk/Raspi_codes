@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Gesture control for a Raspberry Pi robot with ROS 2 and MediaPipe</title>
+<!--
+  Medium-ready version of the blog post.
+  How to use: open this file in a browser, press Ctrl+A then Ctrl+C,
+  and paste into a new Medium story. Images load from the public GitHub repo,
+  so they must be pushed to master before pasting.
+-->
+<style>
+  body { max-width: 720px; margin: 40px auto; font-family: Georgia, serif; font-size: 19px; line-height: 1.6; color: #222; padding: 0 16px; }
+  h1, h2, h3 { font-family: Helvetica, Arial, sans-serif; }
+  pre { background: #f4f4f4; padding: 12px; overflow-x: auto; font-size: 14px; }
+  code { font-size: 0.9em; }
+  img { max-width: 100%; }
+  figure { margin: 24px 0; }
+  figcaption { text-align: center; font-size: 15px; color: #666; }
+</style>
+</head>
+<body>
+
+<h1>Gesture control for a Raspberry Pi robot with ROS 2 and MediaPipe</h1>
+
+<p><em>Drive a small robot by pointing at it: MediaPipe reads your hand, ROS 2 sends the command, and a Raspberry Pi 4 turns the wheels.</em></p>
+
+<p>I built a gesture controller for my Raspberry Pi robot, PiRobot. Point your index finger up, down, left or right and the robot drives forward, backward or turns. Show an open palm or a fist and it stops. The whole system runs on low-cost parts: a Raspberry Pi 4, a USB webcam, and a Windows 11 laptop running Ubuntu under WSL.</p>
+
+<p>This post walks through the full build. You will learn three things:</p>
+<ul>
+  <li>How to run a modern hand-tracking model (Google MediaPipe) on cheap hardware and turn its output into robot commands.</li>
+  <li>How to connect two machines with ROS 2: a Raspberry Pi OS (Bookworm) robot and a WSL Ubuntu laptop.</li>
+  <li>Which WSL settings make the network and a USB camera work, since neither works out of the box.</li>
+</ul>
+
+<p><strong>Watch the demo:</strong></p>
+<p><a href="https://www.youtube.com/watch?v=8lwITwL8t6c">https://www.youtube.com/watch?v=8lwITwL8t6c</a></p>
+
+<p>All the code is in my GitHub repository: <a href="https://github.com/swagatk/Raspi_codes/tree/master/ROS2/src/pirobot">swagatk/Raspi_codes</a>.</p>
+
+<h2>How the system fits together</h2>
+
+<p>The laptop does all the vision work, and the Pi only drives the motors. They share a single ROS 2 topic.</p>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/architecture.png" alt="System architecture: a gesture node in WSL publishes commands that a motor node on the Raspberry Pi subscribes to">
+  <figcaption>System architecture: the laptop publishes commands, the Pi subscribes.</figcaption>
+</figure>
+
+<p>The webcam is passed from Windows into WSL with usbipd. Inside WSL, one ROS 2 node captures frames, runs MediaPipe, and publishes a command string over Wi-Fi. On the Pi, a subscriber turns each command into PWM signals for the two motors.</p>
+
+<h2>What you need</h2>
+
+<p>The robot and the laptop each run ROS 2 Jazzy. Only the laptop runs MediaPipe.</p>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/table_requirements.png" alt="Table of hardware, operating system, ROS 2 version, Python libraries and ROS 2 node on the robot side and the laptop side">
+  <figcaption>Hardware and software on each side. The robot uses a <a href="https://camjam.me/?page_id=1035">CamJam EduKit 3</a> chassis.</figcaption>
+</figure>
+
+<p>ROS 2 Jazzy has no official packages for Raspberry Pi OS. Bookworm is based on Debian 12, while Jazzy targets Ubuntu 24.04. I install a community-built arm64 <code>.deb</code> with a script in the repo, <a href="https://github.com/swagatk/Raspi_codes/blob/master/ROS2/bash_scripts/install_ros2_jazzy_bookworm.sh">install_ros2_jazzy_bookworm.sh</a>. It also installs <code>colcon</code> and adds <code>source /opt/ros/jazzy/setup.bash</code> to <code>~/.bashrc</code>.</p>
+
+<h2>Recognising hand gestures with MediaPipe</h2>
+
+<p>The controller combines two signals: MediaPipe’s built-in gesture classifier, and a small geometric rule on the 21 hand landmarks that MediaPipe returns. The classifier handles static poses. The geometry handles pointing direction, which the classifier does not report.</p>
+
+<h3>Gesture-to-command mapping</h3>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/table_gestures.png" alt="Table mapping hand poses to robot commands: pointing up, down, left, right; thumb up or down; open palm, fist or no hand means stop">
+  <figcaption>Each hand pose maps to one of five commands.</figcaption>
+</figure>
+
+<p>Every unknown case maps to STOP. If the camera loses your hand, the robot stops instead of driving off.</p>
+
+<h3>Step 1: run the MediaPipe Gesture Recognizer</h3>
+
+<p>I use the MediaPipe Tasks API with the pre-trained <code>gesture_recognizer.task</code> model. VIDEO mode tracks the hand between frames, which is faster than detecting it from scratch each time.</p>
+
+<pre>options = mp.tasks.vision.GestureRecognizerOptions(
+    base_options=mp.tasks.BaseOptions(model_asset_path=self.model_path),
+    running_mode=mp.tasks.vision.RunningMode.VIDEO,
+    num_hands=1)
+self.recognizer = mp.tasks.vision.GestureRecognizer.create_from_options(options)
+
+# In the timer callback
+rgb = cv2.cvtColor(image, cv2.COLOR_BGR2RGB)
+mp_image = mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb)
+ts = int(time.monotonic() * 1000)          # VIDEO mode needs increasing timestamps
+if ts &lt;= self.last_ts_ms:
+    ts = self.last_ts_ms + 1
+self.last_ts_ms = ts
+result = self.recognizer.recognize_for_video(mp_image, ts)</pre>
+
+<p>Two details matter here. OpenCV gives BGR frames, and MediaPipe expects RGB. VIDEO mode also rejects a timestamp that is not strictly larger than the last one, so the code forces it forward.</p>
+
+<h3>Step 2: find the pointing direction from landmarks</h3>
+
+<p>MediaPipe returns 21 landmarks per hand: 0 is the wrist, 5 to 8 run along the index finger from knuckle (MCP) to tip. A finger is extended when its tip is clearly farther from the wrist than its middle joint (PIP). It is curled when the tip is closer.</p>
+
+<pre>def _pointing_direction(self, lm):
+    pts = [(p.x * self.width, p.y * self.height) for p in lm]
+    d = lambda a, b: math.dist(pts[a], pts[b])
+
+    index_extended = d(WRIST, INDEX_TIP) &gt; 1.1 * d(WRIST, INDEX_PIP)
+    others_curled = all(d(WRIST, tip) &lt; d(WRIST, pip) * 1.05
+                        for tip, pip in ((MIDDLE_TIP, MIDDLE_PIP),
+                                         (RING_TIP, RING_PIP),
+                                         (PINKY_TIP, PINKY_PIP)))
+    if not (index_extended and others_curled):
+        return None
+
+    dx = pts[INDEX_TIP][0] - pts[INDEX_MCP][0]
+    dy = pts[INDEX_MCP][1] - pts[INDEX_TIP][1]   # image y grows downwards
+    angle = math.degrees(math.atan2(dy, dx))     # 0 = right, 90 = up
+    if -45 &lt;= angle &lt;= 45:   return RIGHT
+    if 45 &lt; angle &lt; 135:     return UP
+    if -135 &lt; angle &lt; -45:   return DOWN
+    return LEFT</pre>
+
+<p>Comparing distances from the wrist, rather than raw y-coordinates, makes the test work whichever way the hand is turned. The angle of the knuckle-to-tip vector then falls into one of four 90-degree sectors.</p>
+
+<h3>What the detector sees</h3>
+
+<p>The screenshots below come from the node’s own preview window. The green lines are MediaPipe’s hand skeleton and the red dots are its 21 landmarks. The cyan text is the recognised gesture, and the red text is the command sent to the robot. In each case the index finger is extended and the middle, ring and little fingers are curled; the thumb is ignored. The index finger’s knuckle-to-tip direction sets the command.</p>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/up_direction.png" alt="Index finger pointing up: the node shows pointing UP and sends CMD: UP">
+  <figcaption>Pointing up sends UP: the robot drives forward.</figcaption>
+</figure>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/down_direction.png" alt="Index finger pointing down: the node shows pointing DOWN and sends CMD: DOWN">
+  <figcaption>Pointing down sends DOWN: the robot reverses.</figcaption>
+</figure>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/left_direction.png" alt="Index finger pointing left: the node shows pointing LEFT and sends CMD: LEFT">
+  <figcaption>Pointing left sends LEFT: the robot turns left on the spot.</figcaption>
+</figure>
+
+<figure>
+  <img src="https://raw.githubusercontent.com/swagatk/Raspi_codes/master/ROS2/src/pirobot/images/right_direction.png" alt="Index finger pointing right: the node shows pointing RIGHT and sends CMD: RIGHT">
+  <figcaption>Pointing right sends RIGHT: the robot turns right on the spot.</figcaption>
+</figure>
+
+<h3>Step 3: debounce the command</h3>
+
+<p>Raw per-frame output flickers as the hand moves between poses. A new command is accepted only after it has been seen for <code>stable_frames</code> consecutive frames (3 by default).</p>
+
+<pre>def _debounce(self, raw_cmd):
+    if raw_cmd == self.candidate_cmd:
+        self.candidate_count += 1
+    else:
+        self.candidate_cmd, self.candidate_count = raw_cmd, 1
+    if self.candidate_count &gt;= self.stable_frames:
+        self.current_cmd = raw_cmd
+    return self.current_cmd</pre>
+
+<p>At the default 10 Hz timer, three frames add about 0.3 s of delay. That is a fair price for a robot that does not twitch.</p>
+
+<h2>The two ROS 2 nodes</h2>
+
+<p>The interface between the machines is one topic, <code>/pirobot/command</code>, carrying a <code>std_msgs/String</code> with one of <code>UP</code>, <code>DOWN</code>, <code>LEFT</code>, <code>RIGHT</code> or <code>STOP</code>. Keeping the message this simple means the robot never needs to know where commands come from. The same subscriber also works with my keyboard teleop node.</p>
+
+<h3>Publisher: gesture node on the laptop</h3>
+
+<p>The publisher runs on a ROS timer. Each tick reads a frame, runs the recogniser, debounces the result and publishes it.</p>
+
+<pre>class HandRecognPublisher(Node):
+    def __init__(self):
+        super().__init__('handrecog_publisher')
+        self.declare_parameter('use_usbcam', False)
+        self.declare_parameter('camera_index', -1)
+        self.declare_parameter('publish_rate', 10.0)
+        # ... model_path, stable_frames, min_score, hflip, show_image ...
+        self.publisher_ = self.create_publisher(String, '/pirobot/command', 10)
+        self.timer = self.create_timer(1.0 / rate, self.timer_callback)
+
+    def timer_callback(self):
+        image = self._read_frame()
+        if image is None:
+            self.publish(STOP)          # camera failure -&gt; stop the robot
+            return
+        result = self.recognizer.recognize_for_video(mp_image, ts)
+        raw_cmd, label = self._gesture_to_command(result)
+        self.publish(self._debounce(raw_cmd))</pre>
+
+<p>Everything you might want to tune is a ROS parameter: camera source, resolution, mirror flip, debounce length, classifier threshold and publish rate. On shutdown the node sends STOP three times, so the robot does not keep driving after you close the window.</p>
+
+<p>The USB camera is opened through V4L2 with MJPG compression. Many cheap webcams deliver only a few frames per second in raw YUYV at 640x480; MJPG avoids that limit.</p>
+
+<pre>self.capture = cv2.VideoCapture(self.camera_index, cv2.CAP_V4L2)
+self.capture.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))</pre>
+
+<h3>Subscriber: motor node on the Pi</h3>
+
+<p>The subscriber is short. It passes each string to the motor driver.</p>
+
+<pre>class MotionSubscriber(Node):
+    def __init__(self):
+        super().__init__('motion_subscriber')
+        self.subscription = self.create_subscription(
+            String, '/pirobot/command', self.listener_callback, 10)
+
+    def listener_callback(self, msg):
+        mc.exec_cmd(msg.data)</pre>
+
+<p><code>exec_cmd</code> sets software PWM duty cycles on four GPIO pins (BCM 7, 8, 9 and 10) that drive the CamJam motor board. A turn runs one wheel forward and the other backward, so the robot spins in place. Any unknown string stops both motors.</p>
+
+<h2>Making ROS 2 talk between the Pi and WSL</h2>
+
+<p>Out of the box, a ROS 2 node in WSL cannot see a node on the Pi. Two settings fix this: mirrored networking in WSL, and an inbound firewall rule for the WSL virtual machine.</p>
+
+<h3>Why it fails by default</h3>
+
+<p>ROS 2 uses DDS, which finds other nodes by sending UDP multicast packets on the local network. By default WSL 2 runs behind NAT: Ubuntu gets a private address such as <code>172.x.x.x</code> on a virtual switch inside Windows. Multicast discovery packets from the Pi never reach that network, so the two machines never see each other.</p>
+
+<h3>Step 1: turn on mirrored networking</h3>
+
+<p>Mirrored mode gives WSL the same network interfaces and IP address as Windows, so Ubuntu sits on your home network next to the Pi. It needs Windows 11 and WSL 2.x or later. In a normal PowerShell window:</p>
+
+<pre>Set-Content -Path "$env:USERPROFILE\.wslconfig" -Value "[wsl2]`nnetworkingMode=mirrored"</pre>
+
+<p>This overwrites any existing <code>.wslconfig</code>. If you already have one, add <code>networkingMode=mirrored</code> under its <code>[wsl2]</code> section instead.</p>
+
+<h3>Step 2: let inbound traffic reach WSL</h3>
+
+<p>The Hyper-V firewall blocks inbound packets to the WSL virtual machine by default, which includes the Pi’s discovery replies. In PowerShell <strong>as Administrator</strong>:</p>
+
+<pre>Set-NetFirewallHyperVVMSetting -Name '{40E0AC32-46A5-438A-A0B2-2B479E8F2E90}' -DefaultInboundAction Allow</pre>
+
+<p>The GUID is the fixed ID of the WSL virtual machine in the Hyper-V firewall. Then restart WSL so both changes take effect:</p>
+
+<pre>wsl --shutdown</pre>
+
+<h3>Step 3: check the network</h3>
+
+<p>Open Ubuntu again and run <code>ip addr</code>. The address should now match the one <code>ipconfig</code> shows in Windows, on the same subnet as the Pi. A <code>ping</code> to the Pi’s address should succeed.</p>
+
+<h3>Step 4: use the same ROS_DOMAIN_ID on both machines</h3>
+
+<p><code>ROS_DOMAIN_ID</code> splits one network into separate ROS 2 groups. Nodes only see each other when the number matches. Set it in <code>~/.bashrc</code> on both machines, for example:</p>
+
+<pre>export ROS_DOMAIN_ID=19</pre>
+
+<p>Then test discovery before you start the robot code. Run the talker on one machine and the listener on the other:</p>
+
+<pre># On the Pi
+ros2 run demo_nodes_py talker
+# In WSL
+ros2 run demo_nodes_py listener</pre>
+
+<p>If the listener prints the talker’s messages, the network is ready.</p>
+
+<h2>Getting a USB camera working in WSL</h2>
+
+<p>WSL 2 is a virtual machine, so it cannot see USB devices plugged into Windows. The fix is <a href="https://github.com/dorssel/usbipd-win">usbipd-win</a>, which shares a USB device from Windows to WSL over the USB/IP protocol.</p>
+
+<h3>Step 1: install usbipd and attach the camera (Windows)</h3>
+
+<p>In PowerShell <strong>as Administrator</strong>:</p>
+
+<pre>winget install usbipd</pre>
+
+<p>Close and reopen PowerShell so the new command is on the path. Then find the camera and share it:</p>
+
+<pre>usbipd list                         # note the webcam's BUSID, e.g. 2-4
+usbipd bind --busid 2-4             # one time: mark the device as shareable
+usbipd attach --wsl --busid 2-4     # repeat after every reboot or WSL restart</pre>
+
+<p><code>bind</code> is permanent. <code>attach</code> is not: you need to run it again after Windows restarts or after <code>wsl --shutdown</code>. While the camera is attached, Windows apps such as Teams or the Camera app cannot use it.</p>
+
+<h3>Step 2: check the camera inside WSL</h3>
+
+<pre>sudo apt install -y v4l-utils usbutils
+lsusb                 # the camera should be listed
+ls /dev/video*        # /dev/video0 should appear</pre>
+
+<p>If <code>lsusb</code> lists the camera but <code>/dev/video0</code> is missing, your WSL kernel lacks the UVC video driver. Run <code>wsl --update</code> from PowerShell to get a newer kernel, then attach again.</p>
+
+<h3>Step 3: give the camera back to Windows</h3>
+
+<pre>usbipd detach --busid 2-4</pre>
+
+<h3>Step 4: install MediaPipe in a virtual environment</h3>
+
+<p>Ubuntu 24.04 blocks <code>pip install</code> into the system Python, so MediaPipe goes into a virtual environment. The <code>--system-site-packages</code> flag lets that environment still import ROS 2’s <code>rclpy</code> and message packages.</p>
+
+<pre>sudo apt install -y python3-venv python3-pip
+source /opt/ros/jazzy/setup.bash
+python3 -m venv --system-site-packages ~/mp_env
+source ~/mp_env/bin/activate
+pip install --upgrade pip
+pip install mediapipe "numpy&lt;2"     # numpy&lt;2 keeps the ROS Python packages working</pre>
+
+<p>Check that all three import together:</p>
+
+<pre>python -c "import mediapipe, cv2, rclpy; print(mediapipe.__version__, cv2.__version__)"</pre>
+
+<p>Finally, download the pre-trained gesture model:</p>
+
+<pre>wget -O gesture_recognizer.task \
+  https://storage.googleapis.com/mediapipe-models/gesture_recognizer/gesture_recognizer/float16/latest/gesture_recognizer.task</pre>
+
+<h2>Running the demo</h2>
+
+<p>Build the <code>pirobot</code> package on both machines, start the motor node on the Pi, then start the gesture node in WSL.</p>
+
+<p><strong>1. Clone the repository and build the package (on both machines):</strong></p>
+
+<pre>git clone https://github.com/swagatk/Raspi_codes.git ~/Raspi_codes
+mkdir -p ~/ros2_ws/src
+cp -r ~/Raspi_codes/ROS2/src/pirobot ~/ros2_ws/src/
+cd ~/ros2_ws
+colcon build --packages-select pirobot
+source install/setup.bash</pre>
+
+<p><strong>2. On the Pi, start the motor subscriber:</strong></p>
+
+<pre>ros2 run pirobot motionsub</pre>
+
+<p><strong>3. In Windows, attach the webcam to WSL:</strong></p>
+
+<pre>usbipd attach --wsl --busid 2-4</pre>
+
+<p><strong>4. In WSL, activate the virtual environment and start the gesture publisher:</strong></p>
+
+<pre>source /opt/ros/jazzy/setup.bash
+source ~/mp_env/bin/activate
+source ~/ros2_ws/install/setup.bash
+python3 -m pirobot.hand_recogn_publisher --ros-args \
+  -p use_usbcam:=true -p camera_index:=0 \
+  -p model_path:=$HOME/gesture_recognizer.task</pre>
+
+<p><strong>5. Point at the camera.</strong> A window shows the hand skeleton, the recognised gesture and the command being sent. Press <code>q</code> in that window to quit; the node sends a final STOP.</p>
+
+<p>Start the publisher with <code>python3 -m</code>, not <code>ros2 run pirobot handpub</code>. The <code>ros2 run</code> launcher uses the system Python interpreter, which cannot see MediaPipe inside the virtual environment.</p>
+
+<p>To watch the commands arrive from a third terminal, run <code>ros2 topic echo /pirobot/command</code>.</p>
+
+<h2>Lessons for vision on low-cost hardware</h2>
+
+<ul>
+  <li><strong>Put the heavy model where the compute is.</strong> The Pi 4 only runs a tiny subscriber and the PWM loop. Vision runs on the laptop, and ROS 2 makes moving a node between machines a matter of where you start it. The same gesture node also runs on a Raspberry Pi with a Pi Camera: set <code>use_usbcam:=false</code> and it uses Picamera2.</li>
+  <li><strong>Send decisions, not pixels.</strong> The robot receives a five-letter string, not a video stream. Commands stay small and reliable over Wi-Fi.</li>
+  <li><strong>When you do stream images, compress and drop.</strong> The package’s image publisher sends 160x120 JPEG frames with BEST_EFFORT QoS and a queue depth of 1. A late frame is dropped rather than resent, so the viewer always shows the newest frame instead of stalling.</li>
+  <li><strong>Fail safe.</strong> No hand, a camera error, an unknown string or a closed window all mean STOP.</li>
+  <li><strong>Debounce noisy model output.</strong> A short run of agreeing frames is enough to remove flicker between gestures.</li>
+  <li><strong>Keep the Python environments apart.</strong> MediaPipe pins its own versions of NumPy and protobuf. A virtual environment with <code>--system-site-packages</code> keeps those pins away from the ROS 2 Python packages while still letting the code import <code>rclpy</code>.</li>
+</ul>
+
+<h2>Wrapping up</h2>
+
+<p>A Raspberry Pi 4, a webcam and a Windows laptop are enough to build a gesture-controlled robot with a modern hand-tracking model. The hard parts were not the vision code but the plumbing: mirrored networking and a firewall rule so DDS discovery reaches WSL, and usbipd so WSL can see the camera. With those in place, ROS 2 lets each part run wherever it fits best.</p>
+
+<p>If you build your own version, tell me in the comments how it went and what hardware you used.</p>
+
+<ul>
+  <li>Code: <a href="https://github.com/swagatk/Raspi_codes/tree/master/ROS2/src/pirobot">github.com/swagatk/Raspi_codes, ROS2/src/pirobot</a></li>
+  <li>Demo video: <a href="https://www.youtube.com/watch?v=8lwITwL8t6c">YouTube</a></li>
+  <li>MediaPipe Gesture Recognizer: <a href="https://ai.google.dev/edge/mediapipe/solutions/vision/gesture_recognizer">Google AI Edge documentation</a></li>
+  <li>WSL mirrored networking: <a href="https://learn.microsoft.com/en-us/windows/wsl/networking">Microsoft Learn, Accessing network applications with WSL</a></li>
+  <li>USB devices in WSL: <a href="https://learn.microsoft.com/en-us/windows/wsl/connect-usb">Microsoft Learn, Connect USB devices</a></li>
+</ul>
+
+</body>
+</html>
